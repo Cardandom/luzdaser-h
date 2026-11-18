@@ -12,9 +12,10 @@ import {
 } from "react"
 import { createPortal } from "react-dom"
 import Image from "next/image"
-import { ArrowRight, ChevronLeft, ChevronRight, Images, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, Expand, X } from "lucide-react"
 
 import type { ProjectGalleryImage } from "@/lib/projects"
+import styles from "../funnel.module.css"
 
 type ResidenceImageGalleryProps = {
   residence: string
@@ -199,7 +200,7 @@ export function ResidenceGalleryImageTrigger({
     <button
       type="button"
       className="relative block size-full cursor-pointer overflow-hidden text-left focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-luxury-gold-ink focus-visible:outline-none"
-      aria-label={`View photos of the ${residence} residence`}
+      aria-label={`View ${residence} residence`}
       onClick={(event) => openGallery(event.currentTarget)}
     >
       <Image
@@ -207,30 +208,12 @@ export function ResidenceGalleryImageTrigger({
         alt={mainAlt}
         fill
         sizes="(min-width: 1024px) 30vw, (min-width: 640px) 448px, 86vw"
-        className="object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none motion-reduce:transition-none"
+        className={`${styles.residenceImage} object-cover`}
         style={{ objectPosition }}
       />
-      <span className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-full bg-black/70 px-3 py-1.5 text-xs font-medium text-white shadow-sm backdrop-blur-sm">
-        <Images className="size-3.5" aria-hidden="true" />
-        View photos
+      <span className="absolute right-3 bottom-3 inline-flex size-8 items-center justify-center rounded-full bg-black/65 text-white shadow-sm backdrop-blur-sm">
+        <Expand className="size-4" aria-hidden="true" />
       </span>
-    </button>
-  )
-}
-
-export function ResidenceGalleryExploreTrigger() {
-  const { residence, imageCount, openGallery } = useResidenceGallery()
-
-  return (
-    <button
-      type="button"
-      className="mt-3 flex min-h-12 w-full cursor-pointer items-center gap-2 rounded-xl border border-luxury-border bg-stone-50 px-3 py-2.5 text-left text-xs font-semibold text-foreground/80 transition-colors hover:bg-stone-100 focus-visible:ring-4 focus-visible:ring-luxury-gold/40 focus-visible:outline-none motion-reduce:transition-none"
-      aria-label={`Open ${residence} photo gallery`}
-      onClick={(event) => openGallery(event.currentTarget)}
-    >
-      <Images className="size-4 shrink-0 text-luxury-gold-ink" aria-hidden="true" />
-      <span>Explore {imageCount} photos</span>
-      <ArrowRight className="ml-auto size-4 shrink-0 text-foreground/55" aria-hidden="true" />
     </button>
   )
 }

@@ -1,18 +1,19 @@
-import Image from "next/image"
 import type { Project } from "@/lib/projects"
 import { RequestAvailabilityLink } from "./funnel-interactions"
+import {
+  ResidenceGalleryImageTrigger,
+  ResidenceImageGallery,
+} from "./residence-image-gallery"
 
 export function ResidenceShowcase({ project }: { project: Project }) {
   return (
+    <ResidenceImageGallery residence={project.title} images={project.galleryImages}>
       <article aria-labelledby={`residence-${project.slug}`} className="group flex w-[86vw] max-w-md shrink-0 snap-center flex-col overflow-hidden rounded-3xl border border-luxury-border bg-white shadow-sm transition-shadow hover:shadow-lg motion-reduce:transition-none lg:w-auto lg:max-w-none">
         <div className="relative aspect-video overflow-hidden bg-stone-200">
-          <Image
-            src={project.picture}
-            alt={project.galleryImages[0].alt}
-            fill
-            sizes="(min-width: 1024px) 30vw, (min-width: 640px) 448px, 86vw"
-            className="object-cover"
-            style={{ objectPosition: project.objectPosition }}
+          <ResidenceGalleryImageTrigger
+            mainImage={project.picture}
+            mainAlt={project.galleryImages[0].alt}
+            objectPosition={project.objectPosition}
           />
         </div>
         <div className="flex flex-1 flex-col p-4 sm:p-5">
@@ -32,5 +33,6 @@ export function ResidenceShowcase({ project }: { project: Project }) {
           </div>
         </div>
       </article>
+    </ResidenceImageGallery>
   )
 }

@@ -28,6 +28,16 @@
   padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
 
+.residenceImage {
+  transition: transform 500ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .residenceImage:hover {
+    transform: scale(1.02);
+  }
+}
+
 @media (max-width: 767px) {
   /* Reserve room from the initial render; showing the bar never changes layout. */
   .page {
@@ -42,5 +52,9 @@
 @media (prefers-reduced-motion: reduce) {
   :global(html):has(.page) {
     scroll-behavior: auto;
+  }
+
+  .residenceImage {
+    transition: none;
   }
 }
