@@ -96,7 +96,7 @@ function ProjectMainImage({
         {!isAudreyProject &&
         (hoveredFeatureIdx === 3 || hoveredHighlightIdx === 3) ? (
           <div className="absolute bottom-[8%] left-[25%] right-[20%] h-14 rounded-md border-2 border-dashed border-sky-300 bg-sky-900/35 p-2 text-center font-mono text-[9px] uppercase tracking-wider text-sky-200 backdrop-blur-sm">
-            Quartz Swimming Pool Matrix / Evaporative Cooler Base
+            Optional swimming pool shown in render
           </div>
         ) : null}
 

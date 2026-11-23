@@ -82,7 +82,7 @@ export type Project = {
 }
 
 export const priceListNote =
-  "Starting package prices based on current November 2026 commercial pricing. Starting prices combine a base residence with the lowest currently listed compatible lot. Final pricing depends on lot selection, availability and optional upgrades."
+  "Starting prices combine a base residence with the lowest currently listed compatible freehold lot. Pricing based on the official price list issued November 22, 2026 and valid through March 31, 2027, subject to availability and applicable agreements."
 
 export const projects: Project[] = [
   {
@@ -128,7 +128,7 @@ export const projects: Project[] = [
       { icon: House, label: "80 m² House" },
       { icon: BedDouble, label: "Two Bedrooms" },
       { icon: Bath, label: "Two Bathrooms" },
-      { icon: CookingPot, label: "Kitchen Packages Available" },
+      { icon: CookingPot, label: "Optional Kitchen & Equipment" },
       { icon: Sprout, label: "Minimalist Design" },
       { icon: AirVent, label: "Air Conditioning" },
       { icon: WavesLadder, label: "Optional Pool · Approx. 11–12 m²" },
@@ -266,7 +266,7 @@ export const projects: Project[] = [
     boardTitle: "Oliver",
     boardSubtitle: "Private Villa Living in Central Aruba",
     intro:
-      "Oliver balances privacy and openness with generous outdoor living and a calm interior atmosphere. Its 130 m² home can be configured with three or four bedrooms according to buyer preference, with three bathrooms and a private garden. Personalize the outdoor space with an optional pool and covered terrace.",
+      "Oliver balances privacy and openness with generous outdoor living and a calm interior atmosphere. Its 130 m² home can be configured with three or four bedrooms according to buyer preference, with three bathrooms and a private garden. Personalize the outdoor space with an optional pool and terrace.",
     comparisonFeatures: [
       { icon: House, label: "130 m² Home" },
       { icon: BedDouble, label: "3–4 Bedrooms" },
@@ -280,7 +280,7 @@ export const projects: Project[] = [
       { icon: House, label: "130 m² House" },
       { icon: BedDouble, label: "Three or Four Bedrooms" },
       { icon: Bath, label: "Three bathrooms" },
-      { icon: CookingPot, label: "Kitchen Packages Available" },
+      { icon: CookingPot, label: "Optional Kitchen & Equipment" },
       { icon: Sprout, label: "Minimalist Design" },
       { icon: AirVent, label: "Air Conditioning" },
       { icon: WavesLadder, label: "Optional 18 m² Pool" },
@@ -365,7 +365,7 @@ export const projects: Project[] = [
         picture: "/projects/oliver/oliver-front-view-02.webp",
         alt: "Terrace and exterior view for Oliver",
         objectPosition: "center center",
-        caption: "An outdoor setting that opens the home to the garden; covered terrace available as an upgrade.",
+        caption: "An outdoor setting that opens the home to the garden; terrace available as an upgrade.",
       },
       {
         title: "Interior calm",
@@ -433,19 +433,19 @@ export const projects: Project[] = [
       { icon: BedDouble, label: "Four Bedrooms" },
       { icon: Bath, label: "Three Bathrooms" },
       { icon: Sprout, label: "Minimalist Design" },
-      { icon: CookingPot, label: "Kitchen Packages Available" },
+      { icon: CookingPot, label: "Optional Kitchen & Equipment" },
       { icon: AirVent, label: "Air-Conditioning" },
       { icon: WavesLadder, label: "Optional 18 m² Pool" },
       { icon: CarFront, label: "Two Parking Spaces" },
-      { icon: Ruler, label: "Optional Covered Terrace" },
+      { icon: Ruler, label: "Optional Terrace" },
       { icon: TreePine, label: "Landscaping" },
     ],
     highlights: [
       {
         icon: CookingPot,
-        label: "Kitchen Packages Available",
+        label: "Optional Kitchen & Equipment",
         description:
-          "Choose a kitchen package to suit your lifestyle; the full integrated kitchen includes appliances.",
+          "Optional kitchen furniture and equipment can be selected to suit your lifestyle.",
       },
       {
         icon: DoorOpen,

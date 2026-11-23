@@ -13,9 +13,8 @@ const purchaseSteps = [
 ]
 
 const paymentItems = [
-  { label: "Land", value: "10%", copy: "Initial land payment within 10 consecutive days of signing the offer." },
-  { label: "Construction", value: "10% + 20%", copy: "Security deposit + initial payment upon signing the construction contract." },
-  { label: "Progress", value: "By Milestones", copy: "Remaining payments follow physical progress and agreed project milestones." },
+  { label: "Reservation", value: "10%", copy: "Initial non-refundable reservation deposit." },
+  { label: "Construction", value: "By Milestones", copy: "Construction payments follow the agreed project milestones defined in the definitive purchase agreement." },
 ]
 
 export function BuyingProcess() {
@@ -134,7 +133,7 @@ export function BuyingProcess() {
 
         <div data-payments className="mt-7 rounded-3xl border border-luxury-border bg-foreground p-5 text-white sm:p-6 lg:mt-8">
           <h3 className="text-xs font-semibold uppercase tracking-widest text-luxury-gold-soft">Payment Structure</h3>
-          <div className="mt-4 grid gap-4 sm:grid-cols-3 sm:gap-0">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 sm:gap-0">
             {paymentItems.map((item) => <div key={item.label} data-payment className="border-t border-white/15 pt-3 sm:border-t-0 sm:border-l sm:px-5 sm:pt-0 sm:first:border-l-0 sm:first:pl-0">
               <p className="text-xs font-semibold uppercase tracking-wider text-white/70">{item.label}</p>
               <p className="mt-1 font-heading text-3xl leading-tight text-luxury-gold-soft sm:text-4xl">{item.value}</p>
@@ -151,9 +150,10 @@ export function BuyingProcess() {
             <span aria-hidden="true" className="text-xl text-luxury-gold-ink transition-transform group-open:rotate-45 motion-reduce:transition-none">+</span>
           </summary>
           <ul className="grid gap-2 border-t border-luxury-border px-5 py-4 text-sm leading-6 text-muted-foreground md:grid-cols-2">
-            <li>Land and construction payments follow the terms of the definitive agreements.</li>
-            <li>Applicable transfer taxes, notarial, banking and closing costs are separate from the listed property price.</li>
-            <li>Current price list and residence availability can change; request the latest information and applicable commercial terms.</li>
+            <li>10% initial non-refundable reservation deposit; construction payments follow agreed project milestones.</li>
+            <li>Prices and availability may change before a formal reservation or purchase agreement.</li>
+            <li>Transfer taxes, deed transfer, notarial, banking and closing costs are separate.</li>
+            <li>Definitive agreements control the final commercial terms.</li>
           </ul>
         </details>
 

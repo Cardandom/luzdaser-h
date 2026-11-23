@@ -15,6 +15,7 @@ import { MobileFunnelActions } from "./_components/mobile-funnel-actions"
 import { FunnelHeroVideo } from "./_components/funnel-hero-video"
 import { ResidenceShowcase } from "./_components/residence-showcase"
 import { HomeConfigurator } from "./_components/home-configurator"
+import { AvailabilityDialog } from "./_components/availability-dialog"
 import { commercialPricing, type ResidenceSlug } from "@/lib/commercial-pricing"
 import styles from "./funnel.module.css"
 
@@ -94,7 +95,7 @@ export default async function ArubaHomesPage({ searchParams }: { searchParams: P
                 Private residences in Paradera with freehold land, optional private pools and the privacy of a residential community in central Aruba.
               </p>
               <p className="mt-3 text-lg font-semibold text-foreground">{residences[0].price.replace(/^From /, "Homes from ")}</p>
-              <p className="mt-1 text-xs text-muted-foreground">Base home + freehold land. Optional upgrades available.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Base residence + freehold land. Personalize with optional amenities.</p>
               <div className="mt-3 flex flex-col items-start gap-1 sm:mt-4 sm:gap-2">
                 <a href="#request-prices" data-funnel-event="funnel_primary_cta" data-cta-location="hero" className={`${primaryButtonClass} w-full sm:w-auto`}>
                   <span>Get Prices &amp; Availability</span> <ArrowDown className="size-4 shrink-0" aria-hidden="true" />
@@ -118,6 +119,7 @@ export default async function ArubaHomesPage({ searchParams }: { searchParams: P
               <div aria-label="Residence cards. Scroll horizontally to compare." tabIndex={0} className="-mx-5 mt-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-[max(7vw,calc((100vw-28rem)/2))] pb-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-luxury-gold-ink sm:-mx-8 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:px-0 lg:pb-0">
                 {residences.map((project) => <ResidenceShowcase key={project.slug} project={project} />)}
               </div>
+              <AvailabilityDialog />
               <details className="group mt-4 border-t border-luxury-border pt-2">
                 <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-xs font-medium text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-luxury-gold-ink [&::-webkit-details-marker]:hidden">
                   About prices &amp; current availability

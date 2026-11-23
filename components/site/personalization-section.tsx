@@ -5,7 +5,7 @@ import { commercialPricing, formatAwg } from "@/lib/commercial-pricing"
 const steps = [
   { number: "01", title: "Choose Your Home", copy: "Luca · Oliver · Audrey" },
   { number: "02", title: "Own Your Land", copy: "Freehold / Eigendom ownership in Reina Sophia Residences." },
-  { number: "03", title: "Personalize Your Residence", copy: "Pool · Kitchen · Terrace · Closets · Appliances" },
+  { number: "03", title: "Personalize Your Residence", copy: "Pool · Kitchen & Equipment · Terrace · Closets" },
 ]
 
 export function PersonalizationSection() {
@@ -30,6 +30,7 @@ export function PersonalizationSection() {
         </div>
         <p className="mt-4 max-w-2xl text-xs leading-5 text-muted-foreground">Starting prices combine the base residence with the lowest currently listed compatible lot. Optional upgrades available. Renders may show optional upgrades.</p>
         <Link href="/aruba-homes#build-your-home" className="mt-6 inline-flex min-h-12 items-center justify-center gap-3 rounded-full bg-linear-to-b from-luxury-gold-soft to-luxury-gold px-6 py-3 text-sm font-semibold text-stone-950">Build Your Residence <ArrowRight className="size-4" aria-hidden="true" /></Link>
+        <Link href="/aruba-homes#current-availability" className="ml-0 inline-flex min-h-12 items-center gap-2 text-sm font-semibold text-luxury-gold-ink underline underline-offset-4 sm:ml-6">View Current Availability <ArrowRight className="size-4" aria-hidden="true" /></Link>
       </div>
     </section>
   )

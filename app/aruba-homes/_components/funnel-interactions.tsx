@@ -264,6 +264,13 @@ export function FunnelForm({
         </div>
       </div>
 
+      {!isConsultation && <label htmlFor={`${id}-contact-preference`} className="mt-3 flex flex-wrap items-center gap-3 text-sm font-medium">
+        Preferred contact <span className="text-xs font-normal text-muted-foreground">(optional)</span>
+        <select id={`${id}-contact-preference`} name="contactPreference" defaultValue="WhatsApp" disabled={isSubmitting} className="luxury-input min-h-11 text-sm">
+          <option>WhatsApp</option><option>Email</option><option>Phone Call</option>
+        </select>
+      </label>}
+
       <div className="mt-4 grid items-center gap-3 lg:grid-cols-3 lg:gap-5">
         <button
           type="submit"

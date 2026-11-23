@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { ArrowRight } from "lucide-react"
-import { commercialPricing, emptyUpgrades, formatAwg, getConfiguration, type KitchenChoice, type ResidenceSlug, type UpgradeSelection } from "@/lib/commercial-pricing"
+import { commercialPricing, emptyUpgrades, formatAwg, getConfiguration, type ResidenceSlug, type UpgradeSelection } from "@/lib/commercial-pricing"
 import { useResidence } from "./funnel-interactions"
 
 const models: ResidenceSlug[] = ["luca", "oliver", "audrey"]
@@ -21,9 +21,9 @@ export function HomeConfigurator() {
 
   const options = [
     { key: "pool", label: "Private Pool", price: pricing.pool },
-    { key: "appliances", label: "Appliance Set", price: pricing.appliances },
-    { key: "terrace", label: "Covered Terrace", price: pricing.terrace },
-    { key: "closets", label: "Custom Closets", price: pricing.closets },
+    { key: "terrace", label: "Terrace", price: pricing.terrace },
+    { key: "kitchen", label: "Kitchen & Equipment", price: pricing.kitchen },
+    { key: "closets", label: "Closets", price: pricing.closets },
   ] as const
 
   return (
@@ -51,25 +51,12 @@ export function HomeConfigurator() {
               <legend className="sr-only">Personalize your home</legend>
               <h3 className="font-heading text-xl">02 · Personalize Your Home</h3>
               <div className="mt-4 grid gap-2">
-                <label className="grid gap-2 rounded-xl border border-luxury-border p-4 text-sm font-medium">
-                  Kitchen
-                  <select className="luxury-input min-h-11 w-full text-sm" value={selection.kitchen} onChange={(event) => {
-                    const kitchen = event.target.value as KitchenChoice
-                    updateSelection({ ...selection, kitchen, appliances: kitchen === "fullKitchen" ? false : selection.appliances })
-                  }}>
-                    <option value="none">Base / none</option>
-                    <option value="standardKitchen">Standard Kitchen · + {formatAwg(pricing.standardKitchen)}</option>
-                    <option value="fullKitchen">Full Integrated Kitchen · + {formatAwg(pricing.fullKitchen)}</option>
-                  </select>
-                  <span className="text-xs font-normal text-muted-foreground">Full Integrated Kitchen includes appliances.</span>
-                </label>
-                {options.map(({ key, label, price }) => {
-                  const disabled = key === "appliances" && selection.kitchen === "fullKitchen"
-                  return <label key={key} className={`flex items-center justify-between gap-3 rounded-xl border border-luxury-border p-4 text-sm ${disabled ? "opacity-50" : "cursor-pointer hover:bg-stone-50"}`}>
-                    <span className="flex items-center gap-3"><input type="checkbox" className="size-4 accent-stone-800" checked={selection[key]} disabled={disabled} onChange={(event) => updateSelection({ ...selection, [key]: event.target.checked })} />{label}</span>
+                {options.map(({ key, label, price }) => (
+                  <label key={key} className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-luxury-border p-4 text-sm hover:bg-stone-50">
+                    <span className="flex items-center gap-3"><input type="checkbox" className="size-4 accent-stone-800" checked={selection[key]} onChange={(event) => updateSelection({ ...selection, [key]: event.target.checked })} />{label}</span>
                     <span className="shrink-0 font-semibold">+ {formatAwg(price)}</span>
                   </label>
-                })}
+                ))}
               </div>
             </fieldset>
           </div>
@@ -81,7 +68,7 @@ export function HomeConfigurator() {
               <p className="text-xs uppercase tracking-wider text-white/70">Estimated starting configuration</p>
               <p className="mt-2 font-heading text-3xl">{formatAwg(configuration.total)}</p>
             </div>
-            <p className="mt-3 text-xs leading-5 text-white/70">Final pricing depends on selected lot, availability, specifications and the definitive purchase documentation.</p>
+            <p className="mt-3 text-xs leading-5 text-white/70">Starting prices combine the base residence with the lowest currently listed compatible freehold lot. Optional amenities are added separately. Final pricing depends on selected lot, availability, specifications and definitive purchase documentation. Listed prices exclude applicable transfer taxes, deed transfer fees, notarial, banking and closing costs.</p>
             <a href="#request-prices" onClick={() => { if (!residence) selectResidence(pricing.name); setConfiguration(configuration) }} className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-linear-to-b from-luxury-gold-soft to-luxury-gold px-5 py-3 text-sm font-semibold text-stone-950">Get My Personalized Offer <ArrowRight className="size-4" aria-hidden="true" /></a>
           </div>
         </div>

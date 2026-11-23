@@ -34,18 +34,31 @@ function loadTypeScript(file, dependencies = {}, globals = {}) {
 }
 
 const pricing = loadTypeScript("lib/commercial-pricing.ts")
-const { commercialPricing, emptyUpgrades, getConfiguration, formatAwg } = pricing
-assert.equal(commercialPricing.luca.startingPackage, 1032202)
-assert.equal(commercialPricing.oliver.startingPackage, 1463914)
-assert.equal(commercialPricing.audrey.startingPackage, 1650606)
-assert.equal(commercialPricing.audrey.appliances, 12000)
+const { commercialPricing, availableLots, emptyUpgrades, getConfiguration, formatAwg } = pricing
+for (const [model, base, all] of [["luca", 944715, 1067115], ["oliver", 1314092, 1459592], ["audrey", 1424443, 1569943]]) {
+  assert.equal(getConfiguration(model, emptyUpgrades).total, base)
+  assert.equal(getConfiguration(model, { pool: true, terrace: true, kitchen: true, closets: true }).total, all)
+  const lots = availableLots.filter(lot => lot.model === model)
+  assert.equal(Math.min(...lots.map(lot => lot.packagePrice)), base)
+  for (const lot of lots) {
+    assert.equal(lot.landPrice, lot.areaM2 * 873)
+    assert.equal(lot.packagePrice, lot.landPrice + commercialPricing[model].baseHouse)
+  }
+}
+assert.equal(availableLots.length, 25)
+assert.equal(availableLots.find(lot => lot.model === "oliver" && lot.lotNumber === 5).packagePrice, 1367345)
+assert.equal(availableLots.find(lot => lot.model === "audrey" && lot.lotNumber === 2).packagePrice, 1504759)
 assert.match(fs.readFileSync("lib/projects.ts", "utf8"), /slug: "audrey"[\s\S]*?160 m² Home/)
-const configured = getConfiguration("oliver", { ...emptyUpgrades, pool: true, kitchen: "fullKitchen", appliances: true, terrace: true })
-assert.equal(configured.total, 1596554)
-assert.equal(configured.upgrades.some(upgrade => upgrade.label === "Appliance Set"), false)
-assert.equal(getConfiguration("oliver", { ...emptyUpgrades, pool: true, kitchen: "fullKitchen", terrace: true }).total, configured.total)
-assert.equal(getConfiguration("audrey", { ...emptyUpgrades, appliances: true }).total, 1662606)
-assert.equal(formatAwg(1032202), "AWG 1,032,202")
+const configured = getConfiguration("oliver", { pool: true, kitchen: true, terrace: true, closets: true })
+assert.equal(getConfiguration("luca", { ...emptyUpgrades, pool: true }).total, 986515)
+assert.equal(formatAwg(944715), "AWG 944,715")
+const availabilitySource = fs.readFileSync("app/aruba-homes/_components/availability-dialog.tsx", "utf8")
+assert.match(availabilitySource, /Dialog\.Root/)
+assert.match(availabilitySource, /availableLots\.filter/)
+assert.match(availabilitySource, /current-availability/)
+const buyingSource = fs.readFileSync("app/aruba-homes/_components/buying-process.tsx", "utf8")
+assert.match(buyingSource, /non-refundable reservation deposit/i)
+assert.doesNotMatch(buyingSource, /10% \+ 20%|security deposit|initial land payment|initial construction payment/i)
 const { createFunnelContactPayload } = loadTypeScript("app/aruba-homes/_lib/contact-payload.ts", { "@/lib/commercial-pricing": pricing })
 const { getWhatsAppUrl } = loadTypeScript("lib/contact-config.ts")
 const { POST } = loadTypeScript("app/api/contact/route.ts", {
@@ -87,8 +100,13 @@ for (const residence of [null, "Oliver", "Luca", "Audrey"]) {
 const selectedPayload = createFunnelContactPayload(fields, "Audrey", "request-prices")
 const personalizedPayload = createFunnelContactPayload(fields, "Oliver", "request-prices", "buyer-pack", configured)
 assert.match(personalizedPayload.comments, /Residence: Oliver/)
-assert.match(personalizedPayload.comments, /Starting package: AWG 1,463,914/)
-assert.match(personalizedPayload.comments, /Estimated starting configuration: AWG 1,596,554/)
+assert.match(personalizedPayload.comments, /Starting package: AWG 1,314,092/)
+assert.match(personalizedPayload.comments, /Estimated starting configuration: AWG 1,459,592/)
+assert.match(personalizedPayload.comments, /Kitchen & Equipment/)
+assert.match(personalizedPayload.comments, /Preferred contact: WhatsApp/)
+fields.set("contactPreference", "Email")
+assert.match(createFunnelContactPayload(fields, "Oliver", "request-prices", "buyer-pack", configured).comments, /Preferred contact: Email/)
+fields.delete("contactPreference")
 assert.doesNotMatch(personalizedPayload.comments, /Appliance Set/)
 assert.equal((await POST(request(personalizedPayload))).status, 200)
 assert.ok(deliveries.at(-1).text.includes(personalizedPayload.comments))
@@ -356,10 +374,10 @@ if (process.argv[2]) {
       assert.match(html, /New Freehold Homes in Central Aruba/)
       assert.match(html, /Own the home\./)
       assert.match(html, /Own the land\./)
-      assert.match(html, /Homes from AWG 1,032,202/)
+      assert.match(html, /Homes from AWG 944,715/)
       assert.match(html, /Get the Current Reina Sophia Buyer Pack/)
       assert.match(html, /Send Me the Buyer Pack/)
-      for (const price of ["From AWG 1,032,202", "From AWG 1,463,914", "From AWG 1,650,606"]) {
+      for (const price of ["From AWG 944,715", "From AWG 1,314,092", "From AWG 1,424,443"]) {
         assert.ok(html.includes(price), `Missing approved price ${price}`)
       }
       for (const benefit of ["Current Price List", "Available Residences", "Floorplans", "Payment Structure", "What&#x27;s Included"]) {
@@ -370,6 +388,8 @@ if (process.argv[2]) {
       assert.match(visibleMarkup, /Southern Caribbean Location/)
       assert.match(visibleMarkup, /Central Paradera/)
       assert.match(visibleMarkup, /Get My Personalized Offer/)
+      assert.match(visibleMarkup, /View Current Lot Availability/)
+      assert.doesNotMatch(visibleMarkup, /10% \+ 20%|security deposit|initial land payment|initial construction payment/i)
       assert.match(html, /aria-label="Quick contact" hidden=""/)
       for (const event of ["funnel_primary_cta", "funnel_whatsapp_click", "funnel_form_start", "funnel_form_submit", "funnel_model_interest"]) {
         assert.ok(html.includes(`data-funnel-event="${event}"`), event)
