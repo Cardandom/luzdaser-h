@@ -1,5 +1,7 @@
 import type { Project } from "@/lib/projects"
-import { RequestAvailabilityLink } from "./funnel-interactions"
+import { ActivePromotion, RequestAvailabilityLink } from "./funnel-interactions"
+import { LimitedOfferRibbon } from "./limited-offer-ribbon"
+import { PromotionalPrice } from "./promotional-price"
 import {
   ResidenceGalleryImageTrigger,
   ResidenceImageGallery,
@@ -15,10 +17,11 @@ export function ResidenceShowcase({ project }: { project: Project }) {
             mainAlt={project.galleryImages[0].alt}
             objectPosition={project.objectPosition}
           />
+          <ActivePromotion><LimitedOfferRibbon /></ActivePromotion>
         </div>
         <div className="flex flex-1 flex-col p-4 sm:p-5">
           <h3 id={`residence-${project.slug}`} className="font-heading text-2xl uppercase tracking-wide">{project.title}</h3>
-          <p className="mt-1 text-sm font-semibold text-luxury-gold-ink">{project.price}</p>
+          <div className="mt-2"><PromotionalPrice slug={project.slug} /></div>
           <p className="mt-1 text-xs text-muted-foreground">Base home + freehold land</p>
           <ul className="mt-3 grid grid-cols-2 gap-2 text-xs leading-5 sm:text-sm">
             {project.comparisonFeatures.slice(0, 2).map(({ label, icon: Icon }) => (

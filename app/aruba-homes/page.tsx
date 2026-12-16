@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import Image from "next/image"
 import Link from "next/link"
 import { ArrowDown, ArrowRight, MessageCircleMore } from "lucide-react"
+import { cache } from "react"
 
 import { BuyerPackVisual } from "./_components/buyer-pack-visual"
 import { BuyingProcess } from "./_components/buying-process"
@@ -10,24 +11,35 @@ import { CookieSettingsButton } from "@/components/site/cookie-settings-button"
 import { contactPhone, contactPhoneDisplay, getWhatsAppUrl } from "@/lib/contact-config"
 import { brandName, legalEntityName, privacyEmail, registeredAddress } from "@/lib/legal-config"
 import { getProjectBySlug, priceListNote } from "@/lib/projects"
-import { FunnelForm, FunnelProvider } from "./_components/funnel-interactions"
+import { ActivePromotion, FunnelForm, FunnelProvider } from "./_components/funnel-interactions"
 import { MobileFunnelActions } from "./_components/mobile-funnel-actions"
 import { FunnelHeroVideo } from "./_components/funnel-hero-video"
+import { DiscountTag } from "./_components/discount-tag"
+import { LimitedOfferRibbon } from "./_components/limited-offer-ribbon"
 import { ResidenceShowcase } from "./_components/residence-showcase"
 import { HomeConfigurator } from "./_components/home-configurator"
 import { AvailabilityDialog } from "./_components/availability-dialog"
-import { commercialPricing, type ResidenceSlug } from "@/lib/commercial-pricing"
+import { PromotionDialog } from "./_components/promotion-dialog"
+import { PromotionalPrice } from "./_components/promotional-price"
+import { isPromotionActive, promotionDisclaimer } from "./_lib/promotion"
+import { commercialPricing, getStartingPackagePricing, residenceModels, type ResidenceSlug } from "@/lib/commercial-pricing"
 import styles from "./funnel.module.css"
 
 const whatsappHref = getWhatsAppUrl(
   "Hi, I'm interested in Reina Sophia Residences. I'd like to receive current pricing and availability.",
 )
 
-const residences = (["luca", "oliver", "audrey"] as const).map((slug) => {
+const residences = residenceModels.map((slug) => {
   const project = getProjectBySlug(slug)
   if (!project) throw new Error(`Missing residence: ${slug}`)
   return project
 })
+
+const promotedModels = new Intl.ListFormat("en-GB").format(
+  residenceModels.filter((slug) => getStartingPackagePricing(slug, true).promotionalPackage !== null)
+    .map((slug) => commercialPricing[slug].name),
+)
+const getRequestTime = cache(Date.now)
 
 const primaryButtonClass = "inline-flex min-h-12 items-center justify-center gap-3 rounded-full bg-linear-to-b from-luxury-gold-soft to-luxury-gold px-6 py-3 text-sm font-semibold text-stone-950 shadow-sm transition-shadow hover:shadow-md motion-reduce:transition-none"
 
@@ -56,9 +68,11 @@ export default async function ArubaHomesPage({ searchParams }: { searchParams: P
   const model = (await searchParams).model
   const initialResidence = typeof model === "string" && Object.hasOwn(commercialPricing, model)
     ? commercialPricing[model as ResidenceSlug].name : null
+  const promotionActive = isPromotionActive(getRequestTime())
   return (
     <div className={`${styles.page} aruba-homes-page bg-stone-50`}>
-      <FunnelProvider initialResidence={initialResidence}>
+      <FunnelProvider initialResidence={initialResidence} initialPromotionActive={promotionActive}>
+        {promotedModels && <PromotionDialog models={promotedModels} />}
         <a href="#funnel-main" className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:rounded-full focus:bg-white focus:p-4">
           Skip to content
         </a>
@@ -81,6 +95,10 @@ export default async function ArubaHomesPage({ searchParams }: { searchParams: P
           <section id="funnel-hero" data-funnel-block="hero" aria-labelledby="hero-title" className="mx-auto grid max-w-7xl items-center gap-4 px-5 pt-4 pb-3 sm:gap-8 sm:px-8 sm:pt-8 sm:pb-4 lg:grid-cols-12 lg:gap-10 lg:px-10">
             <figure className="relative order-1 aspect-square overflow-hidden rounded-3xl bg-stone-200 lg:order-2 lg:col-span-7 lg:aspect-4/3">
               <FunnelHeroVideo />
+              <ActivePromotion>
+                <LimitedOfferRibbon />
+                <DiscountTag className={`${styles.heroDiscountTag} top-4 right-4 z-10 sm:top-5 sm:right-5`} />
+              </ActivePromotion>
               <div className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-black/80 to-transparent" />
               <figcaption className="absolute inset-x-0 bottom-0 flex items-end justify-between p-4 text-white sm:p-8">
                 <span className="rounded-full border border-white/20 bg-black/25 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm">Paradera · Aruba</span>
@@ -88,17 +106,20 @@ export default async function ArubaHomesPage({ searchParams }: { searchParams: P
             </figure>
             <div className="relative z-10 order-2 -mt-8 mx-2 rounded-3xl border border-luxury-border bg-white p-4 shadow-lg sm:mx-0 sm:p-6 lg:order-1 lg:col-span-5 lg:mt-0 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
               <p className="luxury-eyebrow">New Freehold Homes in Central Aruba</p>
-              <h1 id="hero-title" className="mt-3 font-heading text-4xl leading-none tracking-tight sm:text-5xl lg:text-5xl xl:text-6xl">
+              <h1 id="hero-title" tabIndex={-1} className="mt-3 font-heading text-4xl leading-none tracking-tight sm:text-5xl lg:text-5xl xl:text-6xl">
                 Own the home.<br /><span className="italic text-luxury-gold-ink">Own the land.</span>
               </h1>
               <p className="mt-3 max-w-md text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
                 Private residences in Paradera with freehold land, optional private pools and the privacy of a residential community in central Aruba.
               </p>
-              <p className="mt-3 text-lg font-semibold text-foreground">{residences[0].price.replace(/^From /, "Homes from ")}</p>
-              <p className="mt-1 text-xs text-muted-foreground">Base residence + freehold land. Personalize with optional amenities.</p>
+              <div className="mt-4 border-t border-luxury-border pt-3">
+                <ActivePromotion><p className="mb-2 text-xs font-semibold text-luxury-gold-ink">Limited-time promotional pricing available</p></ActivePromotion>
+                <PromotionalPrice slug="luca" />
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">Base residence + freehold land. Optional amenities priced separately.</p>
+              </div>
               <div className="mt-3 flex flex-col items-start gap-1 sm:mt-4 sm:gap-2">
                 <a href="#request-prices" data-funnel-event="funnel_primary_cta" data-cta-location="hero" className={`${primaryButtonClass} w-full sm:w-auto`}>
-                  <span>Get Prices &amp; Availability</span> <ArrowDown className="size-4 shrink-0" aria-hidden="true" />
+                  <span><ActivePromotion fallback="Get Current Prices">Get Promotional Prices</ActivePromotion></span> <ArrowDown className="size-4 shrink-0" aria-hidden="true" />
                 </a>
                 <a href={whatsappHref} target="_blank" rel="noopener noreferrer" data-funnel-event="funnel_whatsapp_click" data-cta-location="hero" className="inline-flex min-h-11 w-full items-center justify-center gap-2 text-sm font-medium sm:w-auto sm:px-4">
                   <MessageCircleMore className="size-4 shrink-0 text-[#25D366]" aria-hidden="true" /> WhatsApp Us
@@ -112,10 +133,11 @@ export default async function ArubaHomesPage({ searchParams }: { searchParams: P
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <div>
                   <p className="luxury-eyebrow">The Residences</p>
-                  <h2 id="residences-title" className="luxury-title-sm mt-3">Choose Your Residence</h2>
+                  <h2 id="residences-title" tabIndex={-1} className="luxury-title-sm mt-3">Choose Your Residence</h2>
                 </div>
                 <p className="pb-1 text-xs text-muted-foreground lg:hidden">Swipe to compare <span aria-hidden="true">→</span></p>
               </div>
+              <ActivePromotion><p className="mt-2 text-xs leading-5 text-muted-foreground">{promotionDisclaimer}</p></ActivePromotion>
               <div aria-label="Residence cards. Scroll horizontally to compare." tabIndex={0} className="-mx-5 mt-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-[max(7vw,calc((100vw-28rem)/2))] pb-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-luxury-gold-ink sm:-mx-8 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:px-0 lg:pb-0">
                 {residences.map((project) => <ResidenceShowcase key={project.slug} project={project} />)}
               </div>

@@ -34,23 +34,62 @@ function loadTypeScript(file, dependencies = {}, globals = {}) {
 }
 
 const pricing = loadTypeScript("lib/commercial-pricing.ts")
-const { commercialPricing, availableLots, emptyUpgrades, getConfiguration, formatAwg } = pricing
-for (const [model, base, all] of [["luca", 944715, 1067115], ["oliver", 1314092, 1459592], ["audrey", 1424443, 1569943]]) {
-  assert.equal(getConfiguration(model, emptyUpgrades).total, base)
-  assert.equal(getConfiguration(model, { pool: true, terrace: true, kitchen: true, closets: true }).total, all)
+const { commercialPricing, availableLots, emptyUpgrades, getConfiguration, getPackagePricing, getStartingPackagePricing, formatAwg } = pricing
+const campaign = loadTypeScript("app/aruba-homes/_lib/promotion.ts")
+const { isPromotionActive, promotionStartsAt, promotionExpiresAt } = campaign
+assert.equal(promotionExpiresAt, Date.parse("2027-01-31T22:00:00Z"))
+assert.equal(isPromotionActive(promotionStartsAt - 1), false)
+assert.equal(isPromotionActive(promotionStartsAt), true)
+assert.equal(isPromotionActive(promotionExpiresAt - 1), true)
+assert.equal(isPromotionActive(promotionExpiresAt), false)
+
+const expectedPackages = [
+  { model: "luca", area: 227, regular: 944715, promotion: 795437, upgrades: 122400 },
+  { model: "oliver", area: 371, regular: 1314092, promotion: 1116051, upgrades: 145500 },
+  { model: "audrey", area: 372, regular: 1424443, promotion: 1204507, upgrades: 145500 },
+]
+const allUpgrades = { pool: true, terrace: true, kitchen: true, closets: true }
+for (const { model, area, regular, promotion, upgrades } of expectedPackages) {
+  const base = getConfiguration(model, emptyUpgrades, true)
+  const full = getConfiguration(model, allUpgrades, true)
+  const expired = getConfiguration(model, allUpgrades, isPromotionActive(promotionExpiresAt))
+  assert.equal(base.lotAreaM2, area)
+  assert.equal(base.startingPackage, regular)
+  assert.equal(base.promotionalBonus, regular - promotion)
+  assert.equal(base.promotionalPackage, promotion)
+  assert.equal(base.total, promotion)
+  assert.equal(full.promotionalPackage, promotion)
+  assert.equal(full.total, base.total + upgrades)
+  assert.equal(expired.promotionalBonus, 0)
+  assert.equal(expired.promotionalPackage, null)
+  assert.equal(expired.total, regular + upgrades)
+  for (const upgrade of Object.keys(emptyUpgrades)) {
+    const selection = { ...emptyUpgrades, [upgrade]: true }
+    assert.equal(getConfiguration(model, selection, true).total, base.total + commercialPricing[model][upgrade])
+  }
   const lots = availableLots.filter(lot => lot.model === model)
-  assert.equal(Math.min(...lots.map(lot => lot.packagePrice)), base)
+  assert.equal(Math.min(...lots.map(lot => lot.areaM2)), area)
+  assert.equal(getStartingPackagePricing(model, true).startingPackage, regular)
   for (const lot of lots) {
     assert.equal(lot.landPrice, lot.areaM2 * 873)
     assert.equal(lot.packagePrice, lot.landPrice + commercialPricing[model].baseHouse)
+    assert.equal(getPackagePricing(lot, true).promotionalPackage, lot.packagePrice - (regular - promotion))
+    assert.equal(getPackagePricing(lot, false).promotionalPackage, null)
   }
 }
+for (const [lotNumber, landPrice, promoPrice] of [[16, 324756, 1204507], [17, 324756, 1204507], [2, 405072, 1284823]]) {
+  const lot = availableLots.find(item => item.model === "audrey" && item.lotNumber === lotNumber)
+  assert.equal(lot.landPrice, landPrice)
+  assert.equal(getPackagePricing(lot, true).promotionalBonus, 219936)
+  assert.equal(getPackagePricing(lot, true).promotionalPackage, promoPrice)
+}
+console.log("PASS: regular and promotional prices for all models and lots, fixed construction bonuses, regular upgrade rates and campaign expiry.")
 assert.equal(availableLots.length, 25)
 assert.equal(availableLots.find(lot => lot.model === "oliver" && lot.lotNumber === 5).packagePrice, 1367345)
 assert.equal(availableLots.find(lot => lot.model === "audrey" && lot.lotNumber === 2).packagePrice, 1504759)
 assert.match(fs.readFileSync("lib/projects.ts", "utf8"), /slug: "audrey"[\s\S]*?160 m² Home/)
-const configured = getConfiguration("oliver", { pool: true, kitchen: true, terrace: true, closets: true })
-assert.equal(getConfiguration("luca", { ...emptyUpgrades, pool: true }).total, 986515)
+const configured = getConfiguration("oliver", allUpgrades, true)
+assert.equal(getConfiguration("luca", { ...emptyUpgrades, pool: true }, true).total, 837237)
 assert.equal(formatAwg(944715), "AWG 944,715")
 const availabilitySource = fs.readFileSync("app/aruba-homes/_components/availability-dialog.tsx", "utf8")
 assert.match(availabilitySource, /Dialog\.Root/)
@@ -100,9 +139,10 @@ for (const residence of [null, "Oliver", "Luca", "Audrey"]) {
 const selectedPayload = createFunnelContactPayload(fields, "Audrey", "request-prices")
 const personalizedPayload = createFunnelContactPayload(fields, "Oliver", "request-prices", "buyer-pack", configured)
 assert.match(personalizedPayload.comments, /Residence: Oliver/)
-assert.match(personalizedPayload.comments, /Starting package: AWG 1,314,092/)
-assert.match(personalizedPayload.comments, /Estimated starting configuration: AWG 1,459,592/)
-assert.match(personalizedPayload.comments, /Kitchen & Equipment/)
+assert.match(personalizedPayload.comments, /Original base home \+ freehold land: AWG 1,314,092/)
+assert.match(personalizedPayload.comments, /Promotional base home \+ freehold land: AWG 1,116,051/)
+assert.match(personalizedPayload.comments, /Estimated starting configuration: AWG 1,261,551/)
+assert.match(personalizedPayload.comments, /Full Kitchen & Equipment: AWG 55,000/)
 assert.match(personalizedPayload.comments, /Preferred contact: WhatsApp/)
 fields.set("contactPreference", "Email")
 assert.match(createFunnelContactPayload(fields, "Oliver", "request-prices", "buyer-pack", configured).comments, /Preferred contact: Email/)
@@ -155,7 +195,7 @@ console.log("PASS: short form contract, all models, validation, honeypot, delive
 
 // Run the actual client submit handler with controlled hooks and a fake fetch.
 // This checks API-success/event ordering without a browser or network transport.
-function createFormHarness({ requestType = "buyer-pack", response, trackingThrows = false } = {}) {
+function createFormHarness({ requestType = "buyer-pack", response, trackingThrows = false, configurationSelection = null, now = promotionStartsAt } = {}) {
   const events = []
   const statuses = []
   const submissions = []
@@ -165,7 +205,7 @@ function createFormHarness({ requestType = "buyer-pack", response, trackingThrow
   const { FunnelForm, RequestAvailabilityLink } = loadTypeScript("app/aruba-homes/_components/funnel-interactions.tsx", {
     react: {
       createContext() { return {} },
-      useContext() { return { residence: "Audrey", selectResidence: value => selections.push(value) } },
+      useContext() { return { residence: "Audrey", selectResidence: value => selections.push(value), configurationSelection, promotionActive: true } },
       useState(initial) { return [initial, value => statuses.push(value)] },
       useRef(initial) { return { current: initial } },
     },
@@ -178,8 +218,10 @@ function createFormHarness({ requestType = "buyer-pack", response, trackingThrow
       },
     },
     "../_lib/contact-payload": { createFunnelContactPayload },
+    "../_lib/promotion": campaign,
     "@/lib/commercial-pricing": pricing,
   }, {
+    Date: { now() { return now } },
     AbortSignal: { timeout() { return undefined } },
     FormData: class {
       constructor(form) {
@@ -214,6 +256,30 @@ assert.equal(buyerSuccess.fakeForm.resetCount, 1)
 assert.ok(buyerSuccess.submissions[0].comments.includes("Buyer Pack requested for Reina Sophia Residences."))
 assert.ok(buyerSuccess.submissions[0].comments.includes("Interested in: Audrey."))
 assert.equal(buyerSuccess.submissions[0].marketingConsent, false)
+
+const audreySelection = { slug: "audrey", upgrades: allUpgrades }
+const audreyOffer = createFormHarness({ response: Response.json({ success: true }), configurationSelection: audreySelection })
+await audreyOffer.submit()
+const audreyComments = audreyOffer.submissions[0].comments
+for (const line of [
+  "Residence: Audrey",
+  "Original base home + freehold land: AWG 1,424,443",
+  "Base construction bonus: AWG 219,936",
+  "Promotional base home + freehold land: AWG 1,204,507",
+  "Private Pool: AWG 60,500",
+  "Terrace: AWG 22,000",
+  "Full Kitchen & Equipment: AWG 55,000",
+  "Closets: AWG 8,000",
+  "Estimated starting configuration: AWG 1,350,007",
+]) assert.ok(audreyComments.includes(line), line)
+assert.equal((await POST(request(audreyOffer.submissions[0]))).status, 200)
+assert.ok(deliveries.at(-1).text.includes(audreyComments))
+
+const expiredAudrey = createFormHarness({ response: Response.json({ success: true }), configurationSelection: audreySelection, now: promotionExpiresAt })
+await expiredAudrey.submit()
+assert.match(expiredAudrey.submissions[0].comments, /Base home \+ freehold land: AWG 1,424,443/)
+assert.match(expiredAudrey.submissions[0].comments, /Estimated starting configuration: AWG 1,569,943/)
+assert.doesNotMatch(expiredAudrey.submissions[0].comments, /bonus|Promotional base/)
 
 for (const response of [Response.json({ error: "Delivery failed" }, { status: 502 }), Response.json({ success: false })]) {
   const failure = createFormHarness({ response })
@@ -341,6 +407,7 @@ console.log("PASS: mobile CTA visibility, hero direction, form/focus/closing/foo
 // Optional HTTP smoke checks against a running local development/production server.
 if (process.argv[2]) {
   const baseUrl = new URL(process.argv[2])
+  const promotionActive = isPromotionActive(Date.now())
   assert.ok(["localhost", "127.0.0.1"].includes(baseUrl.hostname), "Only local servers are allowed")
   for (const route of ["/", "/aruba-homes", "/projects/oliver", "/projects/luca", "/projects/audrey"]) {
     const response = await fetch(new URL(route, baseUrl))
@@ -374,12 +441,17 @@ if (process.argv[2]) {
       assert.match(html, /New Freehold Homes in Central Aruba/)
       assert.match(html, /Own the home\./)
       assert.match(html, /Own the land\./)
-      assert.match(html, /Homes from AWG 944,715/)
+      if (promotionActive) {
+        assert.match(visibleMarkup, /Limited-time promotional pricing available/)
+        assert.match(visibleMarkup, /Get Promotional Prices/)
+        assert.match(visibleMarkup, /Promotion applies to base home \+ freehold land only/)
+      } else {
+        assert.match(visibleMarkup, /Get Current Prices/)
+        assert.doesNotMatch(visibleMarkup, /Limited-time promotional pricing available|Get Promotional Prices/)
+      }
+      assert.match(visibleMarkup, /Selected upgrades are added at regular pricing/)
       assert.match(html, /Get the Current Reina Sophia Buyer Pack/)
       assert.match(html, /Send Me the Buyer Pack/)
-      for (const price of ["From AWG 944,715", "From AWG 1,314,092", "From AWG 1,424,443"]) {
-        assert.ok(html.includes(price), `Missing approved price ${price}`)
-      }
       for (const benefit of ["Current Price List", "Available Residences", "Floorplans", "Payment Structure", "What&#x27;s Included"]) {
         assert.ok(html.includes(benefit), `Missing Buyer Pack benefit ${benefit}`)
       }
@@ -397,11 +469,21 @@ if (process.argv[2]) {
       const cards = [...html.matchAll(/<article\b[\s\S]*?<\/article>/g)]
       assert.equal(cards.length, 3, "Exactly three comparison cards")
       for (const [index, card] of cards.entries()) {
-        const slug = ["luca", "oliver", "audrey"][index]
+        const { model: slug, regular, promotion } = expectedPackages[index]
+        const cardMarkup = card[0].replaceAll("<!-- -->", "")
         assert.equal((card[0].match(/<img\b/g) ?? []).length, 1)
         assert.equal((card[0].match(/href="#build-your-home"/g) ?? []).length, 1)
         assert.equal((card[0].match(/<li\b/g) ?? []).length, 2, `${slug} has two architectural details`)
         assert.ok(card[0].includes("Base home + freehold land"))
+        assert.ok(card[0].includes(formatAwg(regular)), `${slug} regular price is shown`)
+        assert.doesNotMatch(cardMarkup, /Regular price shown\. Ask about offer eligibility/)
+        if (promotionActive) {
+          assert.match(cardMarkup, /-rotate-45[^>]*>Limited Offer/, `${slug} has the diagonal offer ribbon`)
+          assert.ok(cardMarkup.includes(`Now ${formatAwg(promotion)}`), `${slug} promotional price is shown`)
+          assert.match(card[0], /<s\b/, `${slug} regular price is struck through`)
+        } else {
+          assert.doesNotMatch(cardMarkup, /Now AWG|Limited Offer|<s\b/)
+        }
         assert.doesNotMatch(card[0], /View Floorplan|View photos|Personalize with|Optional upgrades|href="\/projects\//, `${slug} stays compact and inside the funnel`)
         assert.ok(card[0].includes(`data-residence="${slug[0].toUpperCase()}${slug.slice(1)}"`), `${slug} selected-residence tracking`)
         assert.ok(card[0].includes(`Customize ${slug[0].toUpperCase()}${slug.slice(1)}`))

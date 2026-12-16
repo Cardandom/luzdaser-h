@@ -1,43 +1,89 @@
-export type ResidenceSlug = "luca" | "oliver" | "audrey"
+export const residenceModels = ["luca", "oliver", "audrey"] as const
+export type ResidenceSlug = (typeof residenceModels)[number]
 export type UpgradeSelection = { pool: boolean; terrace: boolean; kitchen: boolean; closets: boolean }
 export type AvailableLot = { lotNumber: number; areaM2: number; sector: number; model: ResidenceSlug; landPrice: number; packagePrice: number }
 
 export const landPricePerSquareMeter = 873
-export const commercialPricing = {
-  luca: { name: "Luca", baseHouse: 746544, startingPackage: 944715, pool: 41800, terrace: 17600, kitchen: 55000, closets: 8000 },
-  oliver: { name: "Oliver", baseHouse: 990209, startingPackage: 1314092, pool: 60500, terrace: 22000, kitchen: 55000, closets: 8000 },
-  audrey: { name: "Audrey", baseHouse: 1099687, startingPackage: 1424443, pool: 60500, terrace: 22000, kitchen: 55000, closets: 8000 },
+const residencePricing = {
+  luca: { name: "Luca", baseHouse: 746544, pool: 41800, terrace: 17600, kitchen: 55000, closets: 8000 },
+  oliver: { name: "Oliver", baseHouse: 990209, pool: 60500, terrace: 22000, kitchen: 55000, closets: 8000 },
+  audrey: { name: "Audrey", baseHouse: 1099687, pool: 60500, terrace: 22000, kitchen: 55000, closets: 8000 },
 } as const
 
+// Fixed AWG bonuses apply only to base construction.
+const constructionBonuses: Partial<Record<ResidenceSlug, number>> = {
+  luca: 149278,
+  oliver: 198041,
+  audrey: 219936,
+}
+
+function createLot(lotNumber: number, areaM2: number, sector: number, model: ResidenceSlug): AvailableLot {
+  const landPrice = areaM2 * landPricePerSquareMeter
+  return { lotNumber, areaM2, sector, model, landPrice, packagePrice: residencePricing[model].baseHouse + landPrice }
+}
+
 export const availableLots: AvailableLot[] = [
-  ...[20, 21, 22, 23, 24, 25, 31, 32, 35, 36].map((lotNumber): AvailableLot => ({ lotNumber, areaM2: 227, sector: 4, model: "luca", landPrice: 198171, packagePrice: 944715 })),
-  { lotNumber: 5, areaM2: 432, sector: 1, model: "oliver", landPrice: 377136, packagePrice: 1367345 },
-  { lotNumber: 6, areaM2: 482, sector: 2, model: "oliver", landPrice: 420786, packagePrice: 1410995 },
-  { lotNumber: 11, areaM2: 375, sector: 3, model: "oliver", landPrice: 327375, packagePrice: 1317584 },
-  { lotNumber: 12, areaM2: 376, sector: 3, model: "oliver", landPrice: 328248, packagePrice: 1318457 },
-  { lotNumber: 13, areaM2: 472, sector: 3, model: "oliver", landPrice: 412056, packagePrice: 1402265 },
-  { lotNumber: 14, areaM2: 451, sector: 3, model: "oliver", landPrice: 393723, packagePrice: 1383932 },
-  { lotNumber: 15, areaM2: 371, sector: 3, model: "oliver", landPrice: 323883, packagePrice: 1314092 },
-  { lotNumber: 2, areaM2: 464, sector: 1, model: "audrey", landPrice: 405072, packagePrice: 1504759 },
-  { lotNumber: 7, areaM2: 496, sector: 2, model: "audrey", landPrice: 433008, packagePrice: 1532695 },
-  { lotNumber: 8, areaM2: 524, sector: 2, model: "audrey", landPrice: 457452, packagePrice: 1557139 },
-  { lotNumber: 9, areaM2: 412, sector: 2, model: "audrey", landPrice: 359676, packagePrice: 1459363 },
-  { lotNumber: 10, areaM2: 589, sector: 2, model: "audrey", landPrice: 514197, packagePrice: 1613884 },
-  { lotNumber: 16, areaM2: 372, sector: 3, model: "audrey", landPrice: 324756, packagePrice: 1424443 },
-  { lotNumber: 17, areaM2: 372, sector: 3, model: "audrey", landPrice: 324756, packagePrice: 1424443 },
-  { lotNumber: 18, areaM2: 407, sector: 3, model: "audrey", landPrice: 355311, packagePrice: 1454998 },
+  ...[20, 21, 22, 23, 24, 25, 31, 32, 35, 36].map((lotNumber) => createLot(lotNumber, 227, 4, "luca")),
+  createLot(5, 432, 1, "oliver"),
+  createLot(6, 482, 2, "oliver"),
+  createLot(11, 375, 3, "oliver"),
+  createLot(12, 376, 3, "oliver"),
+  createLot(13, 472, 3, "oliver"),
+  createLot(14, 451, 3, "oliver"),
+  createLot(15, 371, 3, "oliver"),
+  createLot(2, 464, 1, "audrey"),
+  createLot(7, 496, 2, "audrey"),
+  createLot(8, 524, 2, "audrey"),
+  createLot(9, 412, 2, "audrey"),
+  createLot(10, 589, 2, "audrey"),
+  createLot(16, 372, 3, "audrey"),
+  createLot(17, 372, 3, "audrey"),
+  createLot(18, 407, 3, "audrey"),
 ]
 
+function getSmallestLot(slug: ResidenceSlug) {
+  return availableLots.filter((lot) => lot.model === slug).reduce((smallest, lot) =>
+    lot.areaM2 < smallest.areaM2 ? lot : smallest,
+  )
+}
+
+export function getPackagePricing(lot: AvailableLot, promotionActive: boolean) {
+  const promotionalBonus = promotionActive ? constructionBonuses[lot.model] ?? 0 : 0
+  return {
+    startingPackage: lot.packagePrice,
+    promotionalBonus,
+    promotionalPackage: promotionalBonus > 0 ? residencePricing[lot.model].baseHouse - promotionalBonus + lot.landPrice : null,
+  }
+}
+
+export function getStartingPackagePricing(slug: ResidenceSlug, promotionActive: boolean) {
+  const lot = getSmallestLot(slug)
+  return { ...getPackagePricing(lot, promotionActive), lotAreaM2: lot.areaM2 }
+}
+
+export const commercialPricing = {
+  luca: { ...residencePricing.luca, startingPackage: getSmallestLot("luca").packagePrice },
+  oliver: { ...residencePricing.oliver, startingPackage: getSmallestLot("oliver").packagePrice },
+  audrey: { ...residencePricing.audrey, startingPackage: getSmallestLot("audrey").packagePrice },
+}
+
+export const residenceUpgrades = [
+  { key: "pool", label: "Private Pool" },
+  { key: "terrace", label: "Terrace" },
+  { key: "kitchen", label: "Full Kitchen & Equipment" },
+  { key: "closets", label: "Closets" },
+] as const
 export const emptyUpgrades: UpgradeSelection = { pool: false, terrace: false, kitchen: false, closets: false }
 export const formatAwg = (amount: number) => `AWG ${amount.toLocaleString("en-US")}`
 
-export function getConfiguration(slug: ResidenceSlug, selection: UpgradeSelection) {
+export function getConfiguration(slug: ResidenceSlug, selection: UpgradeSelection, promotionActive: boolean) {
   const pricing = commercialPricing[slug]
-  const upgrades: { label: string; price: number }[] = []
-  if (selection.pool) upgrades.push({ label: "Private Pool", price: pricing.pool })
-  if (selection.terrace) upgrades.push({ label: "Terrace", price: pricing.terrace })
-  if (selection.kitchen) upgrades.push({ label: "Kitchen & Equipment", price: pricing.kitchen })
-  if (selection.closets) upgrades.push({ label: "Closets", price: pricing.closets })
-  return { slug, residence: pricing.name, startingPackage: pricing.startingPackage, upgrades, total: upgrades.reduce<number>((sum, upgrade) => sum + upgrade.price, pricing.startingPackage) }
+  const packagePricing = getStartingPackagePricing(slug, promotionActive)
+  const upgrades = residenceUpgrades
+    .filter(({ key }) => selection[key])
+    .map(({ key, label }) => ({ label, price: pricing[key] }))
+  const base = packagePricing.promotionalPackage ?? packagePricing.startingPackage
+  const total = upgrades.reduce((sum, upgrade) => sum + upgrade.price, base)
+  return { slug, residence: pricing.name, ...packagePricing, upgrades, total }
 }
 export type Configuration = ReturnType<typeof getConfiguration>

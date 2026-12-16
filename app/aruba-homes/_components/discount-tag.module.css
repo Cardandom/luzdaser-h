@@ -1,0 +1,56 @@
+.tag {
+  width: 14em;
+  padding: 1em 0.75em 0.95em;
+  rotate: 3deg;
+  background: linear-gradient(165deg, #e61921, #c70810 72%, #b2070e);
+}
+
+.tag::before {
+  content: "";
+  position: absolute;
+  inset: 0.45em;
+  border: 1px dashed rgb(255 255 255 / 90%);
+  border-radius: 0.55em;
+}
+
+.cord {
+  position: absolute;
+  top: 50%;
+  left: -3.25em;
+  width: 5.45em;
+  translate: 0 -50%;
+  overflow: visible;
+}
+
+.amount {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  padding-left: 1.1em;
+  font-weight: 900;
+}
+
+.number {
+  font-size: 4.55em;
+  line-height: 0.86;
+  letter-spacing: -0.07em;
+}
+
+.suffix {
+  display: grid;
+  justify-items: start;
+  font-size: 1.8em;
+  line-height: 0.9;
+}
+
+.suffix span {
+  font-size: 1.65em;
+}
+
+.caption {
+  display: block;
+  margin-top: 0.5em;
+  font-size: max(0.625rem, 0.76em);
+  line-height: 1.15;
+}

@@ -20,8 +20,14 @@ export function createFunnelContactPayload(
     comments: configuration && requestType === "buyer-pack" ? [
       "Personalized Offer requested.",
       `Residence: ${configuration.residence}`,
-      `Starting package: ${formatAwg(configuration.startingPackage)}`,
-      "Selected upgrades:",
+      ...(configuration.promotionalPackage === null
+        ? [`Base home + freehold land: ${formatAwg(configuration.startingPackage)}`]
+        : [
+          `Original base home + freehold land: ${formatAwg(configuration.startingPackage)}`,
+          `Base construction bonus: ${formatAwg(configuration.promotionalBonus)}`,
+          `Promotional base home + freehold land: ${formatAwg(configuration.promotionalPackage)}`,
+        ]),
+      "Selected upgrades (regular pricing):",
       ...(configuration.upgrades.length ? configuration.upgrades.map((upgrade) => `- ${upgrade.label}: ${formatAwg(upgrade.price)}`) : ["- Base configuration"]),
       "",
       `Estimated starting configuration: ${formatAwg(configuration.total)}`,

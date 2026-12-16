@@ -3,17 +3,17 @@
 import { Dialog } from "@base-ui/react/dialog"
 import { ArrowRight, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { availableLots, commercialPricing, formatAwg, type ResidenceSlug } from "@/lib/commercial-pricing"
+import { availableLots, commercialPricing, formatAwg, getPackagePricing, residenceModels, type ResidenceSlug } from "@/lib/commercial-pricing"
+import { promotionDisclaimer } from "../_lib/promotion"
 import { useResidence } from "./funnel-interactions"
 
-const models: ResidenceSlug[] = ["luca", "oliver", "audrey"]
-
 export function AvailabilityDialog() {
-  const { residence, selectResidence } = useResidence()
+  const { residence, selectResidence, promotionActive } = useResidence()
   const [model, setModel] = useState<ResidenceSlug>("luca")
   const [open, setOpen] = useState(false)
   const closeRef = useRef<HTMLButtonElement>(null)
   const goToForm = useRef(false)
+  const lots = availableLots.filter((lot) => lot.model === model).map((lot) => ({ ...lot, ...getPackagePricing(lot, promotionActive) }))
 
   useEffect(() => {
     const openFromHash = () => {
@@ -52,13 +52,32 @@ export function AvailabilityDialog() {
             <Dialog.Close ref={closeRef} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-luxury-border px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-luxury-gold-ink"><X className="size-4" aria-hidden="true" /> Close</Dialog.Close>
           </div>
           <div className="min-h-0 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6">
-            <fieldset className="grid grid-cols-3 gap-2"><legend className="sr-only">Choose a residence</legend>{models.map((item) => <label key={item} className={`cursor-pointer rounded-xl border px-2 py-3 text-center text-sm font-semibold focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-luxury-gold-ink ${model === item ? "border-luxury-gold bg-luxury-gold-soft/30" : "border-luxury-border"}`}><input type="radio" className="sr-only" name="availability-model" checked={model === item} onChange={() => setModel(item)} />{commercialPricing[item].name}</label>)}</fieldset>
-            <div aria-hidden="true" className="mt-4 hidden grid-cols-4 gap-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground sm:grid"><span>Lot</span><span>Area</span><span>Sector</span><span className="text-right">Package Price</span></div>
+            <fieldset className="grid grid-cols-3 gap-2"><legend className="sr-only">Choose a residence</legend>{residenceModels.map((item) => <label key={item} className={`cursor-pointer rounded-xl border px-2 py-3 text-center text-sm font-semibold focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-luxury-gold-ink ${model === item ? "border-luxury-gold bg-luxury-gold-soft/30" : "border-luxury-border"}`}><input type="radio" className="sr-only" name="availability-model" checked={model === item} onChange={() => setModel(item)} />{commercialPricing[item].name}</label>)}</fieldset>
+            <p className="mt-3 text-xs leading-5 text-muted-foreground">
+              {lots.some((lot) => lot.promotionalPackage !== null) ? promotionDisclaimer : "Regular package prices include the base home + freehold land. Optional amenities are priced separately."}
+            </p>
+            <div aria-hidden="true" className="mt-4 hidden grid-cols-5 gap-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground sm:grid"><span>Lot</span><span>Area</span><span>Sector</span><span className="col-span-2 text-right">Base Package</span></div>
             <ul aria-label={`${commercialPricing[model].name} available lots`} className="mt-4 divide-y divide-luxury-border border-y border-luxury-border sm:mt-2">
-              {availableLots.filter((lot) => lot.model === model).map((lot) => <li key={lot.lotNumber} className="grid grid-cols-2 gap-x-3 gap-y-1 py-3 text-sm sm:grid-cols-4 sm:items-center"><span className="font-semibold">Lot {lot.lotNumber}</span><span><span className="sr-only">Area: </span>{lot.areaM2} m²</span><span className="text-muted-foreground">Sector {lot.sector}</span><span className="font-semibold sm:text-right"><span className="sr-only">Package price: </span>{formatAwg(lot.packagePrice)}</span></li>)}
+              {lots.map((lot) => (
+                <li key={lot.lotNumber} className="grid grid-cols-2 gap-x-3 gap-y-1 py-3 text-sm sm:grid-cols-5 sm:items-center">
+                  <span className="font-semibold">Lot {lot.lotNumber}</span>
+                  <span><span className="sr-only">Area: </span>{lot.areaM2} m²</span>
+                  <span className="text-muted-foreground">Sector {lot.sector}</span>
+                  <div className="sm:col-span-2 sm:text-right">
+                    {lot.promotionalPackage === null ? (
+                      <p className="font-semibold"><span className="sr-only">Base package: </span>{formatAwg(lot.startingPackage)}</p>
+                    ) : (
+                      <>
+                        <p className="text-xs text-muted-foreground"><span className="sr-only">Original base package: </span><s className="decoration-red-900/70">{formatAwg(lot.startingPackage)}</s></p>
+                        <p className="font-semibold text-emerald-900">Now {formatAwg(lot.promotionalPackage)}</p>
+                      </>
+                    )}
+                  </div>
+                </li>
+              ))}
             </ul>
             <p className="mt-4 text-xs leading-5 text-muted-foreground">Availability and pricing are subject to change until execution of the applicable purchase or reservation agreement.</p>
-            <p className="mt-2 text-xs leading-5 text-muted-foreground">Pricing based on the official price list issued November 22, 2026 and valid through March 31, 2027, subject to availability and applicable agreements.</p>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">Regular pricing is based on the official price list issued November 22, 2026 and valid through March 31, 2027, subject to availability and applicable agreements.</p>
           </div>
           <div className="shrink-0 border-t border-luxury-border p-4 sm:px-6"><a href="#request-prices" onClick={() => { selectResidence(commercialPricing[model].name); goToForm.current = true; setOpen(false); window.setTimeout(() => document.getElementById("request-prices")?.focus({ preventScroll: true }), 100) }} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-linear-to-b from-luxury-gold-soft to-luxury-gold px-5 text-sm font-semibold text-stone-950">Get My Personalized Offer <ArrowRight className="size-4" aria-hidden="true" /></a></div>
         </Dialog.Popup>

@@ -32,6 +32,24 @@
   transition: transform 500ms ease;
 }
 
+.heroDiscountTag {
+  font-size: clamp(0.625rem, 3vw, 1rem);
+}
+
+@media (min-width: 800px) {
+  .offerRibbon[data-modal-ribbon] {
+    right: 0;
+    left: auto;
+  }
+
+  .offerRibbon[data-modal-ribbon] .offerRibbonBand {
+    right: 2.75rem;
+    left: auto;
+    translate: 50% -50%;
+    rotate: 45deg;
+  }
+}
+
 @media (hover: hover) and (pointer: fine) {
   .residenceImage:hover {
     transform: scale(1.02);

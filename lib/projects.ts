@@ -82,7 +82,7 @@ export type Project = {
 }
 
 export const priceListNote =
-  "Starting prices combine a base residence with the lowest currently listed compatible freehold lot. Pricing based on the official price list issued November 22, 2026 and valid through March 31, 2027, subject to availability and applicable agreements."
+  "Starting prices combine a base residence with the smallest currently available compatible freehold lot. Regular pricing is based on the official price list issued November 22, 2026 and valid through March 31, 2027, subject to availability and applicable agreements."
 
 export const projects: Project[] = [
   {

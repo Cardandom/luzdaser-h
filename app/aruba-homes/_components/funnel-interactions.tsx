@@ -5,6 +5,7 @@ import { ArrowRight, Check, ChevronDown, MessageCircleMore } from "lucide-react"
 import {
   createContext,
   useContext,
+  useEffect,
   useRef,
   useState,
   type FormEvent,
@@ -16,9 +17,11 @@ import {
   type FunnelRequestType,
   type ResidenceName,
 } from "../_lib/contact-payload"
-import { formatAwg, type Configuration } from "@/lib/commercial-pricing"
+import { isPromotionActive, promotionExpiresAt, promotionStartsAt } from "../_lib/promotion"
+import { formatAwg, getConfiguration, type ResidenceSlug, type UpgradeSelection } from "@/lib/commercial-pricing"
 
 type SubmissionState = "idle" | "submitting" | "success" | "error"
+type ConfigurationSelection = { slug: ResidenceSlug; upgrades: UpgradeSelection }
 
 const buyerPackBenefits = [
   "Current Price List",
@@ -31,20 +34,46 @@ const buyerPackBenefits = [
 const ResidenceContext = createContext<{
   residence: ResidenceName | null
   selectResidence: (residence: ResidenceName | null) => void
-  configuration: Configuration | null
-  setConfiguration: (configuration: Configuration | null) => void
+  configurationSelection: ConfigurationSelection | null
+  setConfigurationSelection: (selection: ConfigurationSelection | null) => void
+  promotionActive: boolean
 } | null>(null)
 
-export function FunnelProvider({ children, initialResidence = null }: { children: ReactNode; initialResidence?: ResidenceName | null }) {
+export function FunnelProvider({ children, initialResidence = null, initialPromotionActive }: {
+  children: ReactNode
+  initialResidence?: ResidenceName | null
+  initialPromotionActive: boolean
+}) {
   const [residence, setResidence] = useState<ResidenceName | null>(initialResidence)
-  const [configuration, setConfiguration] = useState<Configuration | null>(null)
+  const [configurationSelection, setConfigurationSelection] = useState<ConfigurationSelection | null>(null)
+  const [promotionActive, setPromotionActive] = useState(initialPromotionActive)
+
+  useEffect(() => {
+    let timer: number
+    function syncPromotion() {
+      window.clearTimeout(timer)
+      const now = Date.now()
+      setPromotionActive(isPromotionActive(now))
+      const nextChange = now < promotionStartsAt ? promotionStartsAt : promotionExpiresAt
+      // Long campaigns can exceed the browser's maximum timeout.
+      if (now < nextChange) timer = window.setTimeout(syncPromotion, Math.min(nextChange - now, 2_147_483_647))
+    }
+
+    timer = window.setTimeout(syncPromotion, 0)
+    document.addEventListener("visibilitychange", syncPromotion)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener("visibilitychange", syncPromotion)
+    }
+  }, [])
+
   function selectResidence(value: ResidenceName | null) {
     setResidence(value)
-    setConfiguration(null)
+    setConfigurationSelection(null)
   }
 
   return (
-    <ResidenceContext.Provider value={{ residence, selectResidence, configuration, setConfiguration }}>
+    <ResidenceContext.Provider value={{ residence, selectResidence, configurationSelection, setConfigurationSelection, promotionActive }}>
       {children}
     </ResidenceContext.Provider>
   )
@@ -54,6 +83,10 @@ export function useResidence() {
   const context = useContext(ResidenceContext)
   if (!context) throw new Error("Funnel controls require FunnelProvider")
   return context
+}
+
+export function ActivePromotion({ children, fallback = null }: { children: ReactNode; fallback?: ReactNode }) {
+  return useResidence().promotionActive ? children : fallback
 }
 
 export function RequestAvailabilityLink({
@@ -97,11 +130,15 @@ export function FunnelForm({
   children?: ReactNode
   requestType?: FunnelRequestType
 }) {
-  const { residence, selectResidence, configuration } = useResidence()
+  const { residence, selectResidence, configurationSelection, promotionActive } = useResidence()
   const [status, setStatus] = useState<SubmissionState>("idle")
   const submitting = useRef(false)
   const isSubmitting = status === "submitting"
   const isConsultation = requestType === "video-consultation"
+  const priceSelection = (offerActive: boolean) => configurationSelection
+    ? getConfiguration(configurationSelection.slug, configurationSelection.upgrades, offerActive)
+    : null
+  const configuration = priceSelection(promotionActive)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -121,7 +158,7 @@ export function FunnelForm({
           "Content-Type": "application/json",
         },
         signal: AbortSignal.timeout(25000),
-        body: JSON.stringify(createFunnelContactPayload(fields, residence, id, requestType, isConsultation ? null : configuration)),
+        body: JSON.stringify(createFunnelContactPayload(fields, residence, id, requestType, isConsultation ? null : priceSelection(isPromotionActive(Date.now())))),
       })
 
       if (!response.ok) throw new Error("Contact request failed")
@@ -194,8 +231,13 @@ export function FunnelForm({
         <div className="mt-4 rounded-xl bg-stone-50 p-4 text-sm" aria-live="polite">
           <p className="text-xs font-semibold uppercase tracking-wider text-luxury-gold-ink">Your configuration</p>
           <p className="mt-2 font-semibold">{configuration.residence}</p>
-          <p className="mt-1 text-muted-foreground">{configuration.upgrades.map((upgrade) => upgrade.label).join(" · ") || "Base configuration"}</p>
-          <p className="mt-2">Estimated starting configuration: <strong>{formatAwg(configuration.total)}</strong></p>
+          <p className="mt-1 text-muted-foreground">
+            {configuration.promotionalPackage !== null
+              ? `Promotional base home + freehold land: ${formatAwg(configuration.promotionalPackage)}`
+              : `Base home + freehold land: ${formatAwg(configuration.startingPackage)}`}
+          </p>
+          {configuration.upgrades.length > 0 && <p className="mt-1 text-muted-foreground">Upgrades at regular pricing: {configuration.upgrades.map((upgrade) => upgrade.label).join(" · ")}</p>}
+          <p className="mt-2">Estimated total: <strong>{formatAwg(configuration.total)}</strong></p>
           <a href="#build-your-home" className="mt-2 inline-block underline underline-offset-4">Edit configuration</a>
         </div>
       ) : residence && (
