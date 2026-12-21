@@ -37,7 +37,7 @@ function mapGoogleConsent(consent: PrivacyConsent | null): GoogleConsentState {
   }
 }
 
-function updateGoogleConsent(consent: PrivacyConsent) {
+function updateGoogleConsent(consent: PrivacyConsent | null) {
   window.gtag?.("consent", "update", mapGoogleConsent(consent))
 }
 
@@ -61,21 +61,18 @@ export function GoogleConsentMode() {
   useEffect(() => {
     if (isExcludedRoute) return
 
-    const handleConsentChanged = () => {
-      const consent = readPrivacyConsent()
-      if (consent) updateGoogleConsent(consent)
+    const syncConsent = () => {
+      updateGoogleConsent(readPrivacyConsent())
     }
 
-    window.addEventListener(
-      PRIVACY_CONSENT_CHANGED_EVENT,
-      handleConsentChanged,
-    )
+    window.addEventListener(PRIVACY_CONSENT_CHANGED_EVENT, syncConsent)
+    document.addEventListener("visibilitychange", syncConsent)
+    // Reconcile the stored choice even if it changed before this effect mounted.
+    syncConsent()
 
     return () => {
-      window.removeEventListener(
-        PRIVACY_CONSENT_CHANGED_EVENT,
-        handleConsentChanged,
-      )
+      window.removeEventListener(PRIVACY_CONSENT_CHANGED_EVENT, syncConsent)
+      document.removeEventListener("visibilitychange", syncConsent)
     }
   }, [isExcludedRoute])
 

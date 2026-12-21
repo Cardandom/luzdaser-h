@@ -5,6 +5,64 @@ export const PRIVACY_CONSENT_CHANGED_EVENT =
 export const PRIVACY_SETTINGS_OPEN_EVENT =
   "reina-sophia:privacy-settings-open"
 
+type PrivacyDialogOwner = "cookie-consent" | "promotion" | "availability"
+
+// On the landing page, reserve the first opening until the promotion closes or is skipped.
+let promotionPending = true
+let dialogOwner: PrivacyDialogOwner | null = null
+const dialogListeners = new Set<() => void>()
+
+export function getPrivacyDialogOwner(): PrivacyDialogOwner | null {
+  return dialogOwner
+}
+
+export function getInitialPrivacyDialogOwner(): PrivacyDialogOwner | null {
+  return null
+}
+
+export function subscribePrivacyDialogOwner(listener: () => void) {
+  dialogListeners.add(listener)
+  return () => {
+    dialogListeners.delete(listener)
+  }
+}
+
+export function claimPrivacyDialog(owner: PrivacyDialogOwner): boolean {
+  if (dialogOwner === owner) return true
+  if (dialogOwner !== null) return false
+  if (
+    owner !== "promotion" &&
+    promotionPending &&
+    typeof window !== "undefined" &&
+    window.location.pathname === "/aruba-homes"
+  ) return false
+
+  dialogOwner = owner
+  dialogListeners.forEach((listener) => listener())
+  return true
+}
+
+export function releasePrivacyDialog(owner: PrivacyDialogOwner) {
+  if (dialogOwner !== owner) return
+
+  dialogOwner = null
+  dialogListeners.forEach((listener) => listener())
+}
+
+export function completePromotionDialog() {
+  if (!promotionPending && dialogOwner !== "promotion") return
+
+  promotionPending = false
+  if (dialogOwner === "promotion") dialogOwner = null
+  dialogListeners.forEach((listener) => listener())
+}
+
+export function resetPromotionDialog() {
+  promotionPending = true
+  if (dialogOwner === "promotion") dialogOwner = null
+  dialogListeners.forEach((listener) => listener())
+}
+
 const CONSENT_MAX_AGE_SECONDS = 60 * 60 * 24 * 180
 
 export type PrivacyConsentPreferences = {
@@ -134,4 +192,3 @@ export function openPrivacySettings(): void {
 
   window.dispatchEvent(new Event(PRIVACY_SETTINGS_OPEN_EVENT))
 }
-

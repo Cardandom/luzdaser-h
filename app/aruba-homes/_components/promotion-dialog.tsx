@@ -2,7 +2,16 @@
 
 import { Dialog } from "@base-ui/react/dialog"
 import { ArrowRight, X } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+
+import {
+  claimPrivacyDialog,
+  completePromotionDialog,
+  getInitialPrivacyDialogOwner,
+  getPrivacyDialogOwner,
+  resetPromotionDialog,
+  subscribePrivacyDialogOwner,
+} from "@/lib/privacy-consent"
 
 import { isPromotionActive, promotionExpiresAt, promotionExpiry } from "../_lib/promotion"
 import { useResidence } from "./funnel-interactions"
@@ -15,17 +24,37 @@ const expiryLabel = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZo
 
 export function PromotionDialog({ models }: { models: string }) {
   const { promotionActive } = useResidence()
+  const dialogOwner = useSyncExternalStore(
+    subscribePrivacyDialogOwner,
+    getPrivacyDialogOwner,
+    getInitialPrivacyDialogOwner,
+  )
   const [open, setOpen] = useState(false)
+  const hasOpened = useRef(false)
   const closeRef = useRef<HTMLButtonElement>(null)
   const goToPrices = useRef(false)
   const previousFocus = useRef<HTMLElement | null>(null)
+  const handoffFrame = useRef<number | null>(null)
+  const dialogOpen = open && promotionActive
 
   useEffect(() => {
-    // The lot availability deep link already opens a dialog on arrival.
-    if (window.location.hash === "#current-availability") return
+    if (hasOpened.current) return
+
+    // A skipped or expired promotion must also release the pending cookie notice.
+    if (!models || !promotionActive || !isPromotionActive(Date.now()) || window.location.hash === "#current-availability") {
+      completePromotionDialog()
+      return
+    }
+    if (dialogOwner !== null) return
 
     const frame = requestAnimationFrame(() => {
-      if (!isPromotionActive(Date.now())) return
+      if (!isPromotionActive(Date.now())) {
+        completePromotionDialog()
+        return
+      }
+      if (!claimPrivacyDialog("promotion")) return
+
+      hasOpened.current = true
       const activeElement = document.activeElement
       if (activeElement instanceof HTMLElement && activeElement !== document.body) {
         previousFocus.current = activeElement
@@ -34,6 +63,13 @@ export function PromotionDialog({ models }: { models: string }) {
     })
 
     return () => cancelAnimationFrame(frame)
+  }, [dialogOwner, models, promotionActive])
+
+  useEffect(() => {
+    return () => {
+      if (handoffFrame.current !== null) cancelAnimationFrame(handoffFrame.current)
+      resetPromotionDialog()
+    }
   }, [])
 
   function showPrices() {
@@ -51,8 +87,12 @@ export function PromotionDialog({ models }: { models: string }) {
     : "Explore limited-time promotional pricing on selected Reina Sophia residences."
 
   return (
-    <Dialog.Root open={open && promotionActive} modal onOpenChange={setOpen} onOpenChangeComplete={(next) => {
-      if (!next && goToPrices.current) showPrices()
+    <Dialog.Root open={dialogOpen} modal onOpenChange={setOpen} onOpenChangeComplete={(next) => {
+      if (!next && !dialogOpen && hasOpened.current && handoffFrame.current === null) {
+        if (goToPrices.current) showPrices()
+        // Let Base UI finish unmounting the popup and restoring focus before handing off.
+        handoffFrame.current = requestAnimationFrame(completePromotionDialog)
+      }
     }}>
       <Dialog.Portal>
         <Dialog.Backdrop className={`${styles.backdrop} fixed inset-0 z-100 transition-opacity duration-200 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none`} />

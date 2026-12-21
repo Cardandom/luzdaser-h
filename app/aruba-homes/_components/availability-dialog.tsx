@@ -3,6 +3,7 @@
 import { Dialog } from "@base-ui/react/dialog"
 import { ArrowRight, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
+import { claimPrivacyDialog, getPrivacyDialogOwner, readPrivacyConsent, releasePrivacyDialog, subscribePrivacyDialogOwner } from "@/lib/privacy-consent"
 import { availableLots, commercialPricing, formatAwg, getPackagePricing, residenceModels, type ResidenceSlug } from "@/lib/commercial-pricing"
 import { promotionDisclaimer } from "../_lib/promotion"
 import { useResidence } from "./funnel-interactions"
@@ -13,32 +14,63 @@ export function AvailabilityDialog() {
   const [open, setOpen] = useState(false)
   const closeRef = useRef<HTMLButtonElement>(null)
   const goToForm = useRef(false)
+  const pendingOpen = useRef(false)
   const lots = availableLots.filter((lot) => lot.model === model).map((lot) => ({ ...lot, ...getPackagePricing(lot, promotionActive) }))
 
   useEffect(() => {
-    const openFromHash = () => {
-      if (window.location.hash === "#current-availability") {
+    let openFrame: number
+
+    function openPendingAvailability() {
+      if (!pendingOpen.current || getPrivacyDialogOwner() !== null || !readPrivacyConsent()) return
+
+      pendingOpen.current = false
+      if (!claimPrivacyDialog("availability")) {
+        pendingOpen.current = true
+        return
+      }
+
+      openFrame = requestAnimationFrame(() => {
         goToForm.current = false
         setOpen(true)
-      }
+      })
     }
+
+    const openFromHash = () => {
+      pendingOpen.current = window.location.hash === "#current-availability"
+      openPendingAvailability()
+    }
+    const unsubscribeDialogs = subscribePrivacyDialogOwner(openPendingAvailability)
     const frame = requestAnimationFrame(openFromHash)
     window.addEventListener("hashchange", openFromHash)
-    return () => { cancelAnimationFrame(frame); window.removeEventListener("hashchange", openFromHash) }
+    return () => {
+      cancelAnimationFrame(frame)
+      cancelAnimationFrame(openFrame)
+      unsubscribeDialogs()
+      window.removeEventListener("hashchange", openFromHash)
+      releasePrivacyDialog("availability")
+    }
   }, [])
 
   return (
-    <Dialog.Root open={open} modal onOpenChange={(next) => {
+    <Dialog.Root open={open} modal onOpenChange={(next, eventDetails) => {
       if (next) {
         setModel((residence?.toLowerCase() as ResidenceSlug | undefined) ?? "luca")
         goToForm.current = false
+        if (!readPrivacyConsent() || !claimPrivacyDialog("availability")) {
+          pendingOpen.current = true
+          eventDetails.cancel()
+          return
+        }
       }
       setOpen(next)
     }} onOpenChangeComplete={(next) => {
-      if (!next && goToForm.current) {
-        const form = document.getElementById("request-prices")
-        form?.focus({ preventScroll: true })
-        form?.scrollIntoView({ block: "start" })
+      if (!next) {
+        if (goToForm.current) {
+          const form = document.getElementById("request-prices")
+          form?.focus({ preventScroll: true })
+          form?.scrollIntoView({ block: "start" })
+        }
+        releasePrivacyDialog("availability")
       }
     }}>
       <Dialog.Trigger id="current-availability" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-luxury-gold-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-luxury-gold-ink">

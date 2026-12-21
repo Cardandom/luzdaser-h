@@ -10,9 +10,13 @@ import {
   PRIVACY_CONSENT_CHANGED_EVENT,
   PRIVACY_SETTINGS_OPEN_EVENT,
   acceptAllPrivacyConsent,
+  claimPrivacyDialog,
+  getPrivacyDialogOwner,
   readPrivacyConsent,
   rejectAllPrivacyConsent,
+  releasePrivacyDialog,
   savePrivacyConsent,
+  subscribePrivacyDialogOwner,
   type PrivacyConsent,
   type PrivacyConsentPreferences,
 } from "@/lib/privacy-consent"
@@ -60,37 +64,69 @@ function preferencesFromConsent(
 
 export function CookieConsent() {
   const firstActionRef = useRef<HTMLButtonElement>(null)
+  const hasOpenedDialog = useRef(false)
   const [open, setOpen] = useState(false)
   const [view, setView] = useState<ConsentView>("overview")
   const [savedConsent, setSavedConsent] = useState<PrivacyConsent | null>(null)
+  const [saveError, setSaveError] = useState(false)
   const [draftPreferences, setDraftPreferences] =
     useState<PrivacyConsentPreferences>({
       ...DEFAULT_PRIVACY_CONSENT_PREFERENCES,
     })
 
   useEffect(() => {
-    const currentConsent = readPrivacyConsent()
+    let pendingView: ConsentView | null = null
+    let openFrame: number
+
+    function openPendingDialog() {
+      const owner = getPrivacyDialogOwner()
+      if (!pendingView || (owner !== null && owner !== "cookie-consent")) return
+
+      const nextView = pendingView
+      pendingView = null
+      if (!claimPrivacyDialog("cookie-consent")) {
+        pendingView = nextView
+        return
+      }
+
+      window.cancelAnimationFrame(openFrame)
+      openFrame = window.requestAnimationFrame(() => {
+        const consent = readPrivacyConsent()
+        if (nextView === "overview" && consent) {
+          releasePrivacyDialog("cookie-consent")
+          return
+        }
+        setSavedConsent(consent)
+        setDraftPreferences(preferencesFromConsent(consent))
+        setSaveError(false)
+        setView(nextView)
+        hasOpenedDialog.current = true
+        setOpen(true)
+      })
+    }
+
+    const unsubscribeDialogs = subscribePrivacyDialogOwner(openPendingDialog)
     const initializeConsentDialog = window.setTimeout(() => {
-      setSavedConsent(currentConsent)
-      setDraftPreferences(preferencesFromConsent(currentConsent))
-      setView(currentConsent ? "preferences" : "overview")
-      setOpen(!currentConsent)
+      const consent = readPrivacyConsent()
+      setSavedConsent(consent)
+      setDraftPreferences(preferencesFromConsent(consent))
+
+      if (!consent) {
+        pendingView = "overview"
+        openPendingDialog()
+      }
     }, 0)
 
-    const handleConsentChanged = (event: Event) => {
-      const consent = (event as CustomEvent<PrivacyConsent>).detail
-
+    const handleConsentChanged = () => {
+      const consent = readPrivacyConsent()
       setSavedConsent(consent)
       setDraftPreferences(preferencesFromConsent(consent))
     }
 
     const handleOpenSettings = () => {
-      const consent = readPrivacyConsent()
-
-      setSavedConsent(consent)
-      setDraftPreferences(preferencesFromConsent(consent))
-      setView("preferences")
-      setOpen(true)
+      window.clearTimeout(initializeConsentDialog)
+      pendingView = "preferences"
+      openPendingDialog()
     }
 
     window.addEventListener(
@@ -101,6 +137,9 @@ export function CookieConsent() {
 
     return () => {
       window.clearTimeout(initializeConsentDialog)
+      window.cancelAnimationFrame(openFrame)
+      unsubscribeDialogs()
+      releasePrivacyDialog("cookie-consent")
       window.removeEventListener(
         PRIVACY_CONSENT_CHANGED_EVENT,
         handleConsentChanged,
@@ -124,8 +163,18 @@ export function CookieConsent() {
   }, [open, view])
 
   const persistConsent = (consent: PrivacyConsent) => {
-    setSavedConsent(consent)
-    setDraftPreferences(preferencesFromConsent(consent))
+    const persisted = readPrivacyConsent()
+    if (
+      !persisted ||
+      preferenceOptions.some(({ key }) => persisted[key] !== consent[key])
+    ) {
+      setSaveError(true)
+      return
+    }
+
+    setSavedConsent(persisted)
+    setDraftPreferences(preferencesFromConsent(persisted))
+    setSaveError(false)
     setOpen(false)
   }
 
@@ -145,7 +194,21 @@ export function CookieConsent() {
     <Dialog.Root
       open={open}
       modal={view === "preferences"}
-      onOpenChange={setOpen}
+      disablePointerDismissal={!savedConsent}
+      onOpenChange={(nextOpen, eventDetails) => {
+        if (!nextOpen && !readPrivacyConsent()) {
+          eventDetails.cancel()
+          return
+        }
+
+        setOpen(nextOpen)
+      }}
+      onOpenChangeComplete={(nextOpen) => {
+        if (!nextOpen && !open && hasOpenedDialog.current) {
+          hasOpenedDialog.current = false
+          releasePrivacyDialog("cookie-consent")
+        }
+      }}
     >
       <Dialog.Portal>
         {view === "preferences" ? (
@@ -159,6 +222,7 @@ export function CookieConsent() {
           }
         >
           <Dialog.Popup
+            aria-modal={view === "preferences" ? true : undefined}
             initialFocus={view === "preferences" ? firstActionRef : false}
             className={
               view === "preferences"
@@ -166,16 +230,18 @@ export function CookieConsent() {
                 : "pointer-events-auto relative w-full max-w-5xl overflow-y-auto rounded-2xl border border-luxury-border bg-luxury-surface-strong p-4 text-foreground shadow-xl outline-none transition duration-200 ease-out data-starting-style:translate-y-4 data-starting-style:opacity-0 data-ending-style:translate-y-4 data-ending-style:opacity-0 sm:p-5"
             }
           >
-            <Dialog.Close
-              className={
-                view === "preferences"
-                  ? "absolute right-4 top-4 inline-flex size-10 items-center justify-center rounded-full border border-luxury-border bg-white text-foreground/70 transition hover:border-luxury-gold hover:text-foreground focus-visible:ring-4 focus-visible:ring-luxury-gold/30 focus-visible:outline-none"
-                  : "absolute left-3 top-3 inline-flex size-11 items-center justify-center rounded-full border border-luxury-border bg-white/80 text-foreground/70 transition hover:border-luxury-gold hover:text-foreground focus-visible:ring-4 focus-visible:ring-luxury-gold/30 focus-visible:outline-none sm:right-4 sm:left-auto sm:top-4"
-              }
-              aria-label="Close cookie preferences"
-            >
-              <X className="size-4" aria-hidden="true" />
-            </Dialog.Close>
+            {savedConsent && (
+              <Dialog.Close
+                className={
+                  view === "preferences"
+                    ? "absolute right-4 top-4 inline-flex size-10 items-center justify-center rounded-full border border-luxury-border bg-white text-foreground/70 transition hover:border-luxury-gold hover:text-foreground focus-visible:ring-4 focus-visible:ring-luxury-gold/30 focus-visible:outline-none"
+                    : "absolute left-3 top-3 inline-flex size-11 items-center justify-center rounded-full border border-luxury-border bg-white/80 text-foreground/70 transition hover:border-luxury-gold hover:text-foreground focus-visible:ring-4 focus-visible:ring-luxury-gold/30 focus-visible:outline-none sm:right-4 sm:left-auto sm:top-4"
+                }
+                aria-label="Close cookie preferences"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </Dialog.Close>
+            )}
 
             {view === "overview" ? (
               <div className="md:flex md:items-center md:gap-6">
@@ -318,6 +384,22 @@ export function CookieConsent() {
                   </button>
                 </div>
               </>
+            )}
+
+            {saveError && (
+              <p role="alert" className="mt-4 text-sm text-red-800">
+                Your preferences could not be saved. Please allow the preference cookie and try again.
+              </p>
+            )}
+
+            {view === "preferences" && !savedConsent && (
+              <button
+                type="button"
+                className="mt-4 min-h-11 text-sm font-semibold underline underline-offset-4"
+                onClick={() => setView("overview")}
+              >
+                Back to cookie choices
+              </button>
             )}
 
             {view === "preferences" ? (

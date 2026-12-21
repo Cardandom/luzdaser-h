@@ -72,7 +72,7 @@ export default async function ArubaHomesPage({ searchParams }: { searchParams: P
   return (
     <div className={`${styles.page} aruba-homes-page bg-stone-50`}>
       <FunnelProvider initialResidence={initialResidence} initialPromotionActive={promotionActive}>
-        {promotedModels && <PromotionDialog models={promotedModels} />}
+        <PromotionDialog models={promotedModels} />
         <a href="#funnel-main" className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:rounded-full focus:bg-white focus:p-4">
           Skip to content
         </a>
