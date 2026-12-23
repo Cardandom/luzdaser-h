@@ -34,8 +34,9 @@ Object.defineProperty(document, "cookie", {
   },
 })
 const window = new EventTarget()
-window.location = { protocol: "https:", pathname: "/aruba-homes" }
-const globals = { document, window, CustomEvent, Event }
+window.location = { protocol: "https:", pathname: "/aruba-homes", hostname: "www.jbsseco.com" }
+const env = { NODE_ENV: "production", NEXT_PUBLIC_VERCEL_ENV: "production" }
+const globals = { document, window, CustomEvent, Event, process: { env } }
 
 const consent = loadTypeScript("lib/privacy-consent.ts", {}, globals)
 const {
@@ -117,11 +118,16 @@ assertSignals("default", "denied", "denied")
 
 let pathname = "/aruba-homes"
 let cleanup
+let serverRender = false
 function GTM() {}
 const { GoogleConsentMode } = loadTypeScript("components/site/google-consent-mode.tsx", {
   "@next/third-parties/google": { GoogleTagManager: GTM },
   "next/navigation": { usePathname: () => pathname },
-  react: { useEffect: effect => { cleanup = effect() } },
+  react: {
+    useEffect: effect => { if (!serverRender) cleanup = effect() },
+    useSyncExternalStore: (_, getSnapshot, getServerSnapshot) =>
+      serverRender ? getServerSnapshot() : getSnapshot(),
+  },
   "react/jsx-runtime": { jsx: (type, props) => ({ type, props }) },
   "@/lib/privacy-consent": consent,
 }, globals)
@@ -166,6 +172,52 @@ document.dispatchEvent(new Event("visibilitychange"))
 assertSignals("update", "denied", "denied")
 
 cleanup()
-pathname = "/admin"
+for (const excludedPath of ["/admin", "/admin/buyers", "/client", "/client/property", "/admin-login", "/client-login"]) {
+  pathname = excludedPath
+  assert.equal(GoogleConsentMode(), null)
+}
+
+pathname = "/aruba-homes"
+serverRender = true
 assert.equal(GoogleConsentMode(), null)
-console.log("PASS: exclusive dialog ownership, denied-before-consent bootstrap, saved and granular preferences, invalid or blocked cookies, route reconciliation, and GTM route exclusions.")
+serverRender = false
+
+const environments = [
+  ["www.jbsseco.com", "production", "production", true],
+  ["www.jbsseco.com", "production", undefined, true],
+  ["www.jbsseco.com", "production", "preview", false],
+  ["www.jbsseco.com", "development", undefined, false],
+  ["jbsseco.com", "production", "production", false],
+  ["localhost", "development", undefined, false],
+  ["localhost", "production", undefined, false],
+  ["127.0.0.1", "development", undefined, false],
+  ["127.0.0.1", "production", "production", false],
+  ["luzdaser-h-git-develop.vercel.app", "production", "preview", false],
+  ["luzdaser-h.vercel.app", "production", "production", false],
+  ["www.jbsseco.com.example.com", "production", "production", false],
+]
+
+for (const [hostname, nodeEnv, vercelEnv, expected] of environments) {
+  window.location.hostname = hostname
+  env.NODE_ENV = nodeEnv
+  env.NEXT_PUBLIC_VERCEL_ENV = vercelEnv
+  runBootstrap()
+  const tag = GoogleConsentMode()
+  assert.equal(tag?.props.gtmId, expected ? "GTM-KCXR38RF" : undefined, hostname)
+  consent.acceptAllPrivacyConsent()
+  assertSignals("update", "granted", "granted")
+  consent.rejectAllPrivacyConsent()
+  assertSignals("update", "denied", "denied")
+  cleanup()
+}
+
+window.location.hostname = "www.jbsseco.com"
+env.NODE_ENV = "production"
+env.NEXT_PUBLIC_VERCEL_ENV = "production"
+for (const officialPath of ["/", "/aruba-homes", "/projects/oliver", "/privacy-policy"]) {
+  pathname = officialPath
+  assert.equal(GoogleConsentMode()?.props.gtmId, "GTM-KCXR38RF")
+  cleanup()
+}
+
+console.log("PASS: exclusive dialog ownership, consent bootstrap and updates, route exclusions, SSR, and commercial GTM isolation across hostnames and deployment environments.")

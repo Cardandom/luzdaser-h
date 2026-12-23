@@ -2,7 +2,7 @@
 
 import { GoogleTagManager } from "@next/third-parties/google"
 import { usePathname } from "next/navigation"
-import { useEffect } from "react"
+import { useEffect, useSyncExternalStore } from "react"
 
 import {
   PRIVACY_CONSENT_CHANGED_EVENT,
@@ -54,9 +54,30 @@ function isGtmExcludedPath(pathname: string | null) {
   )
 }
 
+// The hostname is fixed for the lifetime of the document. A false server
+// snapshot keeps GTM disabled until React can read the real browser hostname.
+function subscribeToHostname() {
+  return () => {}
+}
+
+function isCommercialMeasurementAllowed() {
+  const deploymentEnvironment = process.env.NEXT_PUBLIC_VERCEL_ENV
+
+  return (
+    window.location.hostname === "www.jbsseco.com" &&
+    process.env.NODE_ENV === "production" &&
+    (deploymentEnvironment === undefined || deploymentEnvironment === "production")
+  )
+}
+
 export function GoogleConsentMode() {
   const pathname = usePathname()
   const isExcludedRoute = isGtmExcludedPath(pathname)
+  const isMeasurementAllowed = useSyncExternalStore(
+    subscribeToHostname,
+    isCommercialMeasurementAllowed,
+    () => false,
+  )
 
   useEffect(() => {
     if (isExcludedRoute) return
@@ -76,7 +97,7 @@ export function GoogleConsentMode() {
     }
   }, [isExcludedRoute])
 
-  if (isExcludedRoute) {
+  if (isExcludedRoute || !isMeasurementAllowed) {
     return null
   }
 
